@@ -1,0 +1,31 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -82,6 +82,7 @@
+         -DGIT_EXECUTABLE=${GIT_EXECUTABLE}
+         -DSOURCE_DIR=${CMAKE_SOURCE_DIR}
+         -DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}
++        -DRPI_IMAGER_VERSION=${RPI_IMAGER_VERSION}
+         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenerateVersion.cmake
+     BYPRODUCTS
+         ${CMAKE_CURRENT_BINARY_DIR}/imager_version.h
+--- a/cmake/GenerateVersion.cmake
++++ b/cmake/GenerateVersion.cmake
+@@ -5,12 +5,17 @@
+ #   GIT_EXECUTABLE   — path to git
+ #   SOURCE_DIR       — repo root (for git describe)
+ #   OUTPUT_DIR       — directory for generated files
++#   RPI_IMAGER_VERSION — optional explicit version, used for release tarballs
++#                        that have no git metadata
+ 
+ find_package(Git QUIET)
+ 
+ set(VERSION_STR "0.0.0-unknown")
++if(RPI_IMAGER_VERSION)
++    set(VERSION_STR "${RPI_IMAGER_VERSION}")
++endif()
+ 
+-if(GIT_EXECUTABLE)
++if(GIT_EXECUTABLE AND NOT RPI_IMAGER_VERSION)
+     # Only release tags count. Without --match, `git describe` takes whichever
+     # tag is nearest, so a developer marking their own working branch becomes
+     # the product version -- and IMAGER_VERSION_STR feeds the update check,
