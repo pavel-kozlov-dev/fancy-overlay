@@ -1,0 +1,758 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -332,7 +332,6 @@
+ include(dependencies/zstd.cmake)
+ 
+ # Remote nghttp2
+-include(dependencies/nghttp2.cmake)
+ 
+ # Bundled yescrypt
+ include(dependencies/yescrypt.cmake)
+@@ -848,7 +847,7 @@
+     include(linux/PlatformPackaging.cmake)
+ endif()
+ 
+-add_dependencies(${PROJECT_NAME} yescrypt usb-1.0-static)
++add_dependencies(${PROJECT_NAME} yescrypt)
+ if(TARGET zlibstatic)
+     add_dependencies(${PROJECT_NAME} zlibstatic)
+ endif()
+--- a/dependencies/zstd.cmake
++++ b/dependencies/zstd.cmake
+@@ -1,60 +1,29 @@
+-# Bundled zstd
++# System zstd
++
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(PC_ZSTD REQUIRED libzstd)
++
++find_path(ZSTD_INCLUDE_DIR NAMES zstd.h
++    HINTS ${PC_ZSTD_INCLUDEDIR} ${PC_ZSTD_INCLUDE_DIRS}
++    REQUIRED)
++find_library(ZSTD_LIBRARY NAMES zstd
++    HINTS ${PC_ZSTD_LIBDIR} ${PC_ZSTD_LIBRARY_DIRS}
++    REQUIRED)
++
++set(ZSTD_VERSION "${PC_ZSTD_VERSION}")
++set(ZSTD_FOUND TRUE CACHE BOOL "" FORCE)
++set(ZSTD_INCLUDE_DIRS "${ZSTD_INCLUDE_DIR}" CACHE PATH "" FORCE)
++set(ZSTD_LIBRARY "${ZSTD_LIBRARY}" CACHE FILEPATH "" FORCE)
++set(ZSTD_LIBRARIES "${ZSTD_LIBRARY}" CACHE FILEPATH "" FORCE)
++set(Zstd_VERSION "${ZSTD_VERSION}" CACHE STRING "" FORCE)
++set(Zstd_INCLUDE_DIR "${ZSTD_INCLUDE_DIR}" CACHE PATH "" FORCE)
++set(Zstd_INCLUDE_DIRS "${ZSTD_INCLUDE_DIR}" CACHE PATH "" FORCE)
++set(Zstd_LIBRARIES "${ZSTD_LIBRARY}" CACHE FILEPATH "" FORCE)
+ 
+-set(ZSTD_VERSION "1.5.7")
+-rpi_imager_fetch_git_or_vendor(zstd
+-    VENDOR_DIR zstd
+-    VENDOR_MARKER build/cmake/CMakeLists.txt
+-    GIT_REPOSITORY https://github.com/facebook/zstd.git
+-    GIT_TAG v${ZSTD_VERSION}
+-    SOURCE_SUBDIR build/cmake
+-)
+-set(ZSTD_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
+-if(RPI_IMAGER_SHARED_COMPRESSION_LIBS)
+-    set(ZSTD_BUILD_SHARED ON CACHE BOOL "" FORCE)
+-    set(ZSTD_BUILD_STATIC OFF CACHE BOOL "" FORCE)
+-else()
+-    set(ZSTD_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+-    set(ZSTD_BUILD_STATIC ON CACHE BOOL "" FORCE)
+-endif()
+-set(ZSTD_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+-set(ZSTD_BUILD_DICTBUILDER OFF CACHE BOOL "" FORCE)
+-FetchContent_GetProperties(zstd)
+-if(NOT zstd_POPULATED)
+-    FetchContent_Populate(zstd)
+-    add_subdirectory(${zstd_SOURCE_DIR}/build/cmake ${zstd_BINARY_DIR} EXCLUDE_FROM_ALL)
+-endif()
+ rpi_imager_sbom_add_component(zstd
+     NAME "Zstandard"
+     VERSION "${ZSTD_VERSION}"
+     SUPPLIER "Meta Platforms, Inc."
+-    VCS_URL "https://github.com/facebook/zstd.git"
+-    GIT_TAG "v${ZSTD_VERSION}"
+-    SOURCE_DIR "${zstd_SOURCE_DIR}"
+     LICENSE "BSD-3-Clause OR GPL-2.0-only"
+-    PURL "pkg:github/facebook/zstd@v${ZSTD_VERSION}"
+-    CPE "cpe:2.3:a:facebook:zstandard:${ZSTD_VERSION}:*:*:*:*:*:*:*"
+-    USED_BY rpi-imager libarchive curl)
+-unset(ZSTD_BUILD_PROGRAMS)
+-unset(ZSTD_BUILD_SHARED)
+-unset(ZSTD_BUILD_STATIC)
+-unset(ZSTD_BUILD_TESTS)
+-unset(ZSTD_BUILD_DICTBUILDER)
+-set(ZSTD_FOUND true CACHE BOOL "" FORCE)
+-set(Zstd_VERSION ${ZSTD_VERSION} CACHE STRING "" FORCE)
+-set(Zstd_INCLUDE_DIR ${zstd_SOURCE_DIR}/lib CACHE PATH "" FORCE)
+-set(ZSTD_INCLUDE_DIR ${zstd_SOURCE_DIR}/lib CACHE PATH "" FORCE)
+-set(Zstd_INCLUDE_DIRS ${zstd_SOURCE_DIR}/lib CACHE PATH "" FORCE)
+-set(ZSTD_INCLUDE_DIRS ${zstd_SOURCE_DIR}/lib CACHE PATH "" FORCE)
+-if(RPI_IMAGER_SHARED_COMPRESSION_LIBS)
+-    set(Zstd_LIBRARIES libzstd_shared CACHE FILEPATH "" FORCE)
+-    set(ZSTD_LIBRARIES libzstd_shared CACHE FILEPATH "" FORCE)
+-    set(ZSTD_LIBRARY ${zstd_BINARY_DIR}/lib/libzstd.so CACHE FILEPATH "" FORCE)
+-    rpi_imager_ship_shared_lib(libzstd_shared libzstd.so.1 Zstandard "${ZSTD_VERSION}"
+-        "Meta Platforms, Inc." "pkg:github/facebook/zstd@v${ZSTD_VERSION}"
+-        "BSD-3-Clause OR GPL-2.0-only")
+-else()
+-    set(Zstd_LIBRARIES libzstd_static CACHE FILEPATH "" FORCE)
+-    set(ZSTD_LIBRARIES libzstd_static CACHE FILEPATH "" FORCE)
+-    set(ZSTD_LIBRARY ${zstd_BINARY_DIR}/lib/libzstd.a CACHE FILEPATH "" FORCE)
+-endif()
+-
++    ORIGIN "system library, version from pkg-config at configure time"
++    USED_BY rpi-imager)
+--- a/dependencies/zlib.cmake
++++ b/dependencies/zlib.cmake
+@@ -1,100 +1,11 @@
+-# Bundled zlib
++# System zlib
++
++find_package(ZLIB REQUIRED)
++set(ZLIB_FOUND TRUE CACHE BOOL "" FORCE)
+ 
+-set(ZLIB_VERSION "1.4")
+-set(ZLIB_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+-if(RPI_IMAGER_SHARED_COMPRESSION_LIBS)
+-    set(ZLIB_BUILD_SHARED ON CACHE BOOL "" FORCE)
+-    set(ZLIB_BUILD_STATIC OFF CACHE BOOL "" FORCE)
+-else()
+-    set(ZLIB_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+-    set(ZLIB_BUILD_STATIC ON CACHE BOOL "" FORCE)
+-endif()
+-# The option zlib 1.3.2 actually reads is ZLIB_BUILD_TESTING; ZLIB_BUILD_TESTS
+-# and ZLIB_BUILD_EXAMPLES above are names from an older zlib and set nothing.
+-# Left in place for the vendored-tree fallback, which may be an older version.
+-set(ZLIB_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+-set(ZLIB_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+-set(SKIP_INSTALL_ALL ON CACHE BOOL "" FORCE)
+-rpi_imager_fetch_git_or_vendor(zlib
+-    VENDOR_DIR zlib
+-    VENDOR_MARKER CMakeLists.txt
+-    GIT_REPOSITORY https://github.com/madler/zlib.git
+-    GIT_TAG v${ZLIB_VERSION}
+-)
+-FetchContent_GetProperties(zlib)
+-if(NOT zlib_POPULATED)
+-    FetchContent_Populate(zlib)
+-    add_subdirectory(${zlib_SOURCE_DIR} ${zlib_BINARY_DIR} EXCLUDE_FROM_ALL)
+-endif()
+ rpi_imager_sbom_add_component(zlib
+-    VERSION "${ZLIB_VERSION}"
++    VERSION "${ZLIB_VERSION_STRING}"
+     SUPPLIER "zlib project"
+-    VCS_URL "https://github.com/madler/zlib.git"
+-    GIT_TAG "v${ZLIB_VERSION}"
+-    SOURCE_DIR "${zlib_SOURCE_DIR}"
+     LICENSE "Zlib"
+-    PURL "pkg:github/madler/zlib@v${ZLIB_VERSION}"
+-    CPE "cpe:2.3:a:zlib:zlib:${ZLIB_VERSION}:*:*:*:*:*:*:*"
++    ORIGIN "system library, version from CMake at configure time"
+     USED_BY rpi-imager libarchive curl)
+-unset(ZLIB_BUILD_EXAMPLES)
+-unset(ZLIB_BUILD_SHARED)
+-unset(ZLIB_BUILD_STATIC)
+-unset(ZLIB_BUILD_TESTS)
+-unset(SKIP_INSTALL_ALL)
+-
+-if(RPI_IMAGER_SHARED_COMPRESSION_LIBS)
+-    # zlib's own CMake defines ZLIB::ZLIB as an alias of the shared target.
+-    set(ZLIB_USE_STATIC_LIBS OFF CACHE BOOL "" FORCE)
+-    set(ZLIB_ROOT ${zlib_SOURCE_DIR} CACHE PATH "" FORCE)
+-    set(ZLIB_LIBRARY ${zlib_BINARY_DIR}/libz.so CACHE FILEPATH "" FORCE)
+-    set(ZLIB_LIBRARIES zlib CACHE STRING "" FORCE)
+-    set(ZLIB_INCLUDE_DIR ${zlib_SOURCE_DIR} CACHE PATH "" FORCE)
+-    set(ZLIB_INCLUDE_DIRS ${zlib_SOURCE_DIR} CACHE PATH "" FORCE)
+-    set(ZLIB_FOUND TRUE CACHE BOOL "" FORCE)
+-    rpi_imager_ship_shared_lib(zlib libz.so.1 zlib "${ZLIB_VERSION}" "zlib project"
+-        "pkg:github/madler/zlib@v${ZLIB_VERSION}" Zlib)
+-    return()
+-endif()
+-
+-# Set zlib variables that libarchive's CMake will use
+-set(ZLIB_USE_STATIC_LIBS ON CACHE BOOL "" FORCE) # Prefer static
+-set(ZLIB_ROOT ${zlib_SOURCE_DIR} CACHE PATH "" FORCE)
+-# Mingw vs others library naming
+-if (WIN32 AND CMAKE_COMPILER_IS_GNUCXX)
+-    if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
+-        set(ZLIB_LIBRARY ${zlib_BINARY_DIR}/libzsd.a CACHE FILEPATH "" FORCE)
+-        set(ZLIB_LIBRARIES ${zlib_BINARY_DIR}/libzsd.a CACHE STRING "" FORCE)
+-    else()
+-        set(ZLIB_LIBRARY ${zlib_BINARY_DIR}/libzs.a CACHE FILEPATH "" FORCE)
+-        set(ZLIB_LIBRARIES ${zlib_BINARY_DIR}/libzs.a CACHE STRING "" FORCE)
+-    endif()
+-else()
+-    set(ZLIB_LIBRARY ${zlib_BINARY_DIR}/libz.a CACHE FILEPATH "" FORCE)
+-    set(ZLIB_LIBRARIES ${zlib_BINARY_DIR}/libz.a CACHE STRING "" FORCE)
+-endif()
+-
+-set(ZLIB_INCLUDE_DIR ${zlib_SOURCE_DIR} CACHE PATH "" FORCE)
+-set(ZLIB_INCLUDE_DIRS ${zlib_SOURCE_DIR} CACHE PATH "" FORCE)
+-set(ZLIB_FOUND TRUE CACHE BOOL "" FORCE)
+-add_library(ZLIB::ZLIB STATIC IMPORTED)
+-if (WIN32 AND CMAKE_COMPILER_IS_GNUCXX)
+-    if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
+-        set(ZLIB_LIBRARY ${zlib_BINARY_DIR}/libzsd.a CACHE FILEPATH "" FORCE)
+-        set(ZLIB_LIBRARIES ${zlib_BINARY_DIR}/libzsd.a CACHE STRING "" FORCE)
+-    else()
+-        set(ZLIB_LIBRARY ${zlib_BINARY_DIR}/libzs.a CACHE FILEPATH "" FORCE)
+-        set(ZLIB_LIBRARIES ${zlib_BINARY_DIR}/libzs.a CACHE STRING "" FORCE)
+-    endif()
+-    set_target_properties(ZLIB::ZLIB PROPERTIES
+-        IMPORTED_LOCATION "${ZLIB_LIBRARY}"
+-        INTERFACE_INCLUDE_DIRECTORIES "${zlib_SOURCE_DIR};${zlib_BINARY_DIR}"
+-    )
+-    add_dependencies(ZLIB::ZLIB zlibstatic)
+-else()
+-    set_target_properties(ZLIB::ZLIB PROPERTIES
+-        IMPORTED_LOCATION "${zlib_BINARY_DIR}/libz.a"
+-        INTERFACE_INCLUDE_DIRECTORIES "${zlib_SOURCE_DIR};${zlib_BINARY_DIR}"
+-    )
+-    add_dependencies(ZLIB::ZLIB zlibstatic)
+-endif()
+-
+--- a/dependencies/curl.cmake
++++ b/dependencies/curl.cmake
+@@ -1,159 +1,13 @@
+-# Bundled libcurl
++# System libcurl
+ 
+-set(CURL_VERSION "8.23.0")
+-string(REPLACE "." "_" CURL_TAG ${CURL_VERSION})
+-rpi_imager_fetch_git_or_vendor(curl
+-    VENDOR_DIR curl
+-    VENDOR_MARKER CMakeLists.txt
+-    GIT_REPOSITORY https://github.com/curl/curl.git
+-    GIT_TAG curl-${CURL_TAG}
+-)
+-set(BUILD_CURL_EXE OFF CACHE BOOL "" FORCE)
+-set(BUILD_LIBCURL_DOCS OFF CACHE BOOL "" FORCE)
+-set(BUILD_MISC_DOCS OFF CACHE BOOL "" FORCE)
+-set(ENABLE_CURL_MANUAL OFF CACHE BOOL "" FORCE)
+-set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+-set(CURL_USE_LIBPSL OFF CACHE BOOL "" FORCE)
+-set(CURL_USE_LIBSSH2 OFF CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_ALTSVC ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_BASIC_AUTH ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_BEARER_AUTH ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_DIGEST_AUTH ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_KERBEROS_AUTH ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_NEGOTIATE_AUTH ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_NTLM ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_AWS ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_DICT ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_FILE OFF CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_FTP ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_GOPHER ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_IMAP ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_LDAP ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_LDAPS ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_MQTT ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_POP3 ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_RTSP ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_SMB ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_SMTP ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_TELNET ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_TFTP ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_DOH ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_HSTS ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_IPFS ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_WEBSOCKETS ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_PROXY OFF CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_QUIC ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_FORM_API ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_MIME ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_BINDLOCAL ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_GETOPTIONS ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_HEADERS_API ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_LIBCURL_OPTION ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_NETRC ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_PARSEDATE ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_SHA512_256 ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_SHUFFLE_DNS ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_SOCKETPAIR ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_SRP ON CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_VERBOSE_STRINGS ON CACHE BOOL "" FORCE)
+-set(USE_NGHTTP2 ON CACHE BOOL "" FORCE)
+-set(CURL_ZSTD ON)
+-set(CURL_ENABLE_EXPORT_TARGET OFF CACHE BOOL "" FORCE)
+-set(CURL_DISABLE_INSTALL ON)
++find_package(CURL REQUIRED)
++set(CURL_FOUND TRUE CACHE BOOL "" FORCE)
++set(CURL_INCLUDE_DIR "${CURL_INCLUDE_DIRS}")
+ 
+-if (APPLE)
+-    # Use OpenSSL API; on macOS this will typically resolve to LibreSSL,
+-    # which integrates with the system certificate store.
+-    set(CURL_USE_OPENSSL ON)
+-    set(CURL_DEFAULT_SSL_BACKEND "openssl")
+-    set(USE_APPLE_IDN ON)
+-else()
+-    if (WIN32)
+-        set(CURL_USE_SCHANNEL ON)
+-        set(CURL_DEFAULT_SSL_BACKEND "schannel")
+-    else ()
+-        set(CURL_USE_GNUTLS ON)
+-        set(CURL_DEFAULT_SSL_BACKEND "gnutls")
+-    endif(WIN32)
+-endif(APPLE)
+-
+-FetchContent_GetProperties(curl)
+-if(NOT curl_POPULATED)
+-    FetchContent_Populate(curl)
+-    add_subdirectory(${curl_SOURCE_DIR} ${curl_BINARY_DIR} EXCLUDE_FROM_ALL)
+-endif()
+ rpi_imager_sbom_add_component(curl
+     NAME "libcurl"
+-    VERSION "${CURL_VERSION}"
++    VERSION "${CURL_VERSION_STRING}"
+     SUPPLIER "curl project"
+-    VCS_URL "https://github.com/curl/curl.git"
+-    GIT_TAG "curl-${CURL_TAG}"
+-    SOURCE_DIR "${curl_SOURCE_DIR}"
+     LICENSE "curl"
+-    PURL "pkg:github/curl/curl@curl-${CURL_TAG}"
+-    CPE "cpe:2.3:a:haxx:libcurl:${CURL_VERSION}:*:*:*:*:*:*:*")
+-
+-unset(BUILD_CURL_EXE)
+-unset(BUILD_LIBCURL_DOCS)
+-unset(BUILD_MISC_DOCS)
+-unset(ENABLE_CURL_MANUAL)
+-unset(BUILD_EXAMPLES)
+-unset(CURL_USE_LIBPSL)
+-unset(CURL_USE_LIBSSH2)
+-unset(CURL_DISABLE_ALTSVC)
+-unset(CURL_DISABLE_BASIC_AUTH)
+-unset(CURL_DISABLE_BEARER_AUTH)
+-unset(CURL_DISABLE_DIGEST_AUTH)
+-unset(CURL_DISABLE_KERBEROS_AUTH)
+-unset(CURL_DISABLE_NEGOTIATE_AUTH)
+-unset(CURL_DISABLE_NTLM)
+-unset(CURL_DISABLE_AWS)
+-unset(CURL_DISABLE_DICT)
+-unset(CURL_DISABLE_FILE)
+-unset(CURL_DISABLE_FTP)
+-unset(CURL_DISABLE_GOPHER)
+-unset(CURL_DISABLE_IMAP)
+-unset(CURL_DISABLE_LDAP)
+-unset(CURL_DISABLE_LDAPS)
+-unset(CURL_DISABLE_MQTT)
+-unset(CURL_DISABLE_POP3)
+-unset(CURL_DISABLE_RTSP)
+-unset(CURL_DISABLE_SMB)
+-unset(CURL_DISABLE_SMTP)
+-unset(CURL_DISABLE_TELNET)
+-unset(CURL_DISABLE_TFTP)
+-unset(CURL_DISABLE_DOH)
+-unset(CURL_DISABLE_HSTS)
+-unset(CURL_DISABLE_IPFS)
+-unset(CURL_DISABLE_WEBSOCKETS)
+-unset(CURL_DISABLE_PROXY)
+-unset(CURL_DISABLE_QUIC)
+-unset(CURL_DISABLE_FORM_API)
+-unset(CURL_DISABLE_MIME)
+-unset(CURL_DISABLE_BINDLOCAL)
+-unset(CURL_DISABLE_GETOPTIONS)
+-unset(CURL_DISABLE_HEADERS_API)
+-unset(CURL_DISABLE_LIBCURL_OPTION)
+-unset(CURL_DISABLE_NETRC)
+-unset(CURL_DISABLE_PARSEDATE)
+-unset(CURL_DISABLE_SHA512_256)
+-unset(CURL_DISABLE_SHUFFLE_DNS)
+-unset(CURL_DISABLE_SOCKETPAIR)
+-unset(CURL_DISABLE_SRP)
+-unset(CURL_DISABLE_VERBOSE_STRINGS)
+-unset(USE_NGHTTP2)
+-unset(CURL_ZSTD)
+-unset(CURL_ENABLE_EXPORT_TARGET)
+-unset(CURL_DISABLE_INSTALL)
+-unset(CURL_USE_SECTRANSP)
+-unset(CURL_DEFAULT_SSL_BACKEND)
+-unset(USE_APPLE_IDN)
+-unset(CURL_USE_SCHANNEL)
+-unset(CURL_USE_GNUTLS)
+-
+-set(CURL_FOUND true CACHE BOOL "" FORCE)
+-set(CURL_LIBRARIES libcurl_static CACHE FILEPATH "" FORCE)
+-set(CURL_INCLUDE_DIR ${curl_SOURCE_DIR}/include CACHE PATH "" FORCE)
+-set(CURL_INCLUDE_DIRS ${curl_SOURCE_DIR}/include CACHE PATH "" FORCE)
+-
+-
++    ORIGIN "system library, version from CMake at configure time"
++    USED_BY rpi-imager)
+--- a/dependencies/libarchive.cmake
++++ b/dependencies/libarchive.cmake
+@@ -1,121 +1,24 @@
+-# Bundled libarchive configured for static zlib, zstd and bzip2
++# System libarchive
+ 
+-include(${CMAKE_CURRENT_LIST_DIR}/bzip2.cmake)
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(PC_LIBARCHIVE REQUIRED libarchive)
+ 
+-set(ENABLE_WERROR OFF CACHE BOOL "")
+-set(ENABLE_INSTALL OFF CACHE BOOL "")
+-set(ENABLE_TEST OFF CACHE BOOL "")
+-set(ENABLE_CNG OFF CACHE BOOL "")
+-set(ENABLE_MBEDTLS OFF CACHE BOOL "")
+-set(ENABLE_NETTLE OFF CACHE BOOL "")
+-set(ENABLE_OPENSSL OFF CACHE BOOL "")
+-set(ENABLE_ZLIB ON CACHE BOOL "")
+-# ON, and backed by the bundled libbz2 pulled in just above. OFF did not mean
+-# "no bzip2 support" -- it meant libarchive shelled out to a bzip2 on PATH,
+-# which works on Linux and macOS and hangs on Windows. See bzip2.cmake.
+-# FORCE, unlike its neighbours: those were written into the cache the first
+-# time any given build tree was configured, and a plain CACHE set never
+-# revisits an entry that already exists. Every tree configured before this
+-# change carries ENABLE_BZip2=OFF and would silently keep it.
+-set(ENABLE_BZip2 ON CACHE BOOL "" FORCE)
+-set(ENABLE_LZ4 OFF CACHE BOOL "")
+-set(ENABLE_LZO OFF CACHE BOOL "")
+-set(ENABLE_LIBB2 OFF CACHE BOOL "")
+-set(ENABLE_LIBXML2 OFF CACHE BOOL "")
+-set(ENABLE_EXPAT OFF CACHE BOOL "")
+-set(ENABLE_BSDXML OFF CACHE BOOL "")
+-set(ENABLE_PCREPOSIX OFF CACHE BOOL "")
+-set(ENABLE_PCRE2POSIX OFF CACHE BOOL "")
+-set(ENABLE_LIBGCC OFF CACHE BOOL "")
+-set(ENABLE_TAR OFF CACHE BOOL "")
+-set(ENABLE_CPIO OFF CACHE BOOL "")
+-set(ENABLE_CAT OFF CACHE BOOL "")
+-set(ENABLE_UNZIP OFF CACHE BOOL "")
+-set(BUILD_SHARED_LIBS OFF CACHE BOOL "")
+-set(ARCHIVE_BUILD_STATIC_LIBS ON CACHE BOOL "")
+-set(ARCHIVE_BUILD_EXAMPLES OFF CACHE BOOL "")
+-set(ENABLE_ZSTD ON CACHE BOOL "")
+-set(POSIX_REGEX_LIB "libc" CACHE STRING "" FORCE)
+-set(LIBARCHIVE_VERSION "3.8.11")
++find_path(LibArchive_INCLUDE_DIR NAMES archive.h
++    HINTS ${PC_LIBARCHIVE_INCLUDEDIR} ${PC_LIBARCHIVE_INCLUDE_DIRS}
++    REQUIRED)
++find_library(LibArchive_LIBRARY NAMES archive
++    HINTS ${PC_LIBARCHIVE_LIBDIR} ${PC_LIBARCHIVE_LIBRARY_DIRS}
++    REQUIRED)
++
++set(LibArchive_FOUND TRUE CACHE BOOL "" FORCE)
++set(LibArchive_INCLUDE_DIR "${LibArchive_INCLUDE_DIR}" CACHE PATH "" FORCE)
++set(LibArchive_INCLUDE_DIRS "${LibArchive_INCLUDE_DIR}" CACHE PATH "" FORCE)
++set(LibArchive_LIBRARY "${LibArchive_LIBRARY}" CACHE FILEPATH "" FORCE)
++set(LibArchive_LIBRARIES "${LibArchive_LIBRARY}" CACHE FILEPATH "" FORCE)
+ 
+-rpi_imager_fetch_git_or_vendor(libarchive
+-    VENDOR_DIR libarchive
+-    VENDOR_MARKER CMakeLists.txt
+-    GIT_REPOSITORY https://github.com/libarchive/libarchive.git
+-    GIT_TAG v${LIBARCHIVE_VERSION}
+-)
+-FetchContent_GetProperties(libarchive)
+-if(NOT libarchive_POPULATED)
+-    FetchContent_Populate(libarchive)
+-    # libarchive links probes against libzstd.a, which is not built until after
+-    # configure, so they would fail. CHECK_FUNCTION_EXISTS skips a result that
+-    # is already defined; answering here leaves the submodule unmodified.
+-    set(HAVE_LIBZSTD 1)
+-    set(HAVE_ZSTD_compressStream 1)
+-    set(HAVE_ZSTD_minCLevel 1)
+-    # libarchive before 3.8.11 cached these as probe results, and 3.8.11 sets
+-    # them only with ENABLE_CNG. A tree configured against the older one keeps
+-    # them TRUE without the ARCHIVE_CRYPTO_WIN they now need, and
+-    # archive_digest.c fails to compile.
+-    foreach(_alg MD5 SHA1 SHA256 SHA384 SHA512)
+-        unset(ARCHIVE_CRYPTO_${_alg}_WIN CACHE)
+-    endforeach()
+-    add_subdirectory(${libarchive_SOURCE_DIR} ${libarchive_BINARY_DIR} EXCLUDE_FROM_ALL)
+-    unset(HAVE_LIBZSTD)
+-    unset(HAVE_ZSTD_compressStream)
+-    unset(HAVE_ZSTD_minCLevel)
+-endif()
+ rpi_imager_sbom_add_component(libarchive
+-    VERSION "${LIBARCHIVE_VERSION}"
++    VERSION "${PC_LIBARCHIVE_VERSION}"
+     SUPPLIER "libarchive project"
+-    VCS_URL "https://github.com/libarchive/libarchive.git"
+-    GIT_TAG "v${LIBARCHIVE_VERSION}"
+-    SOURCE_DIR "${libarchive_SOURCE_DIR}"
+     LICENSE "BSD-2-Clause"
+-    PURL "pkg:github/libarchive/libarchive@v${LIBARCHIVE_VERSION}"
+-    CPE "cpe:2.3:a:libarchive:libarchive:${LIBARCHIVE_VERSION}:*:*:*:*:*:*:*")
+-
+-if (TARGET archive_static AND TARGET ZLIB::ZLIB)
+-    add_dependencies(archive_static ZLIB::ZLIB)
+-endif()
+-if (TARGET archive_static AND TARGET libzstd_shared)
+-    add_dependencies(archive_static libzstd_shared)
+-endif()
+-if (TARGET archive_static AND TARGET bz2_static)
+-    # libarchive already links it: BZIP2_LIBRARIES goes into its ADDITIONAL_LIBS.
+-    # This only orders the build, and does not link it a second time -- libarchive
+-    # uses the plain target_link_libraries signature throughout, so adding the
+-    # keyword form against the same target is rejected outright.
+-    add_dependencies(archive_static bz2_static)
+-endif()
+-
+-unset(POSIX_REGEX_LIB)
+-unset(ENABLE_WERROR)
+-unset(ENABLE_INSTALL)
+-unset(ENABLE_TEST)
+-unset(ENABLE_CNG)
+-unset(ENABLE_MBEDTLS)
+-unset(ENABLE_NETTLE)
+-unset(ENABLE_OPENSSL)
+-unset(ENABLE_ZLIB)
+-unset(ENABLE_BZip2)
+-unset(ENABLE_LZ4)
+-unset(ENABLE_LZO)
+-unset(ENABLE_LIBB2)
+-unset(ENABLE_LIBXML2)
+-unset(ENABLE_EXPAT)
+-unset(ENABLE_BSDXML)
+-unset(ENABLE_PCREPOSIX)
+-unset(ENABLE_PCRE2POSIX)
+-unset(ENABLE_LIBGCC)
+-unset(ENABLE_TAR)
+-unset(ENABLE_CPIO)
+-unset(ENABLE_CAT)
+-unset(ENABLE_UNZIP)
+-unset(ARCHIVE_BUILD_STATIC_LIBS)
+-unset(ENABLE_ZSTD)
+-set(LibArchive_FOUND true CACHE BOOL "" FORCE)
+-set(LibArchive_LIBRARIES archive_static CACHE FILEPATH "" FORCE)
+-set(LibArchive_INCLUDE_DIR ${libarchive_SOURCE_DIR}/libarchive CACHE PATH "" FORCE)
+-set(LibArchive_INCLUDE_DIRS ${libarchive_SOURCE_DIR}/libarchive CACHE PATH "" FORCE)
+-
++    ORIGIN "system library, version from pkg-config at configure time"
++    USED_BY rpi-imager)
+--- a/dependencies/libusb.cmake
++++ b/dependencies/libusb.cmake
+@@ -1,30 +1,24 @@
+-# Bundled libusb for rpiboot USB communication
++# System libusb
++
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(PC_LIBUSB REQUIRED libusb-1.0)
++
++find_path(LIBUSB_INCLUDE_DIR NAMES libusb.h
++    HINTS ${PC_LIBUSB_INCLUDEDIR} ${PC_LIBUSB_INCLUDE_DIRS}
++    PATH_SUFFIXES libusb-1.0
++    REQUIRED)
++find_library(LIBUSB_LIBRARY NAMES usb-1.0
++    HINTS ${PC_LIBUSB_LIBDIR} ${PC_LIBUSB_LIBRARY_DIRS}
++    REQUIRED)
++
++set(LIBUSB_FOUND TRUE CACHE BOOL "" FORCE)
++set(LIBUSB_INCLUDE_DIR "${LIBUSB_INCLUDE_DIR}" CACHE PATH "" FORCE)
++set(LIBUSB_LIBRARIES "${LIBUSB_LIBRARY}" CACHE FILEPATH "" FORCE)
+ 
+-set(LIBUSB_VERSION "1.0.30")
+-rpi_imager_fetch_git_or_vendor(libusb
+-    VENDOR_DIR libusb
+-    VENDOR_MARKER libusb/libusb.h
+-    GIT_REPOSITORY https://github.com/libusb/libusb.git
+-    GIT_TAG v${LIBUSB_VERSION}
+-)
+-FetchContent_GetProperties(libusb)
+-if(NOT libusb_POPULATED)
+-    FetchContent_Populate(libusb)
+-endif()
+ rpi_imager_sbom_add_component(libusb
+-    VERSION "${LIBUSB_VERSION}"
++    NAME "libusb"
++    VERSION "${PC_LIBUSB_VERSION}"
+     SUPPLIER "libusb project"
+-    VCS_URL "https://github.com/libusb/libusb.git"
+-    GIT_TAG "v${LIBUSB_VERSION}"
+-    SOURCE_DIR "${libusb_SOURCE_DIR}"
+     LICENSE "LGPL-2.1-or-later"
+-    PURL "pkg:github/libusb/libusb@v${LIBUSB_VERSION}"
+-    CPE "cpe:2.3:a:libusb:libusb:${LIBUSB_VERSION}:*:*:*:*:*:*:*"
+-    DESCRIPTION "Built by src/dependencies/libusb-cmake")
+-
+-# libusb doesn't have native CMake support, so we use our own wrapper
+-add_subdirectory(dependencies/libusb-cmake EXCLUDE_FROM_ALL)
+-
+-set(LIBUSB_FOUND true CACHE BOOL "" FORCE)
+-set(LIBUSB_INCLUDE_DIR ${libusb_SOURCE_DIR}/libusb CACHE PATH "" FORCE)
+-set(LIBUSB_LIBRARIES usb-1.0-static CACHE STRING "" FORCE)
++    ORIGIN "system library, version from pkg-config at configure time"
++    USED_BY rpi-imager)
+--- a/privileged_io/CMakeLists.txt
++++ b/privileged_io/CMakeLists.txt
+@@ -49,13 +49,7 @@
+ set(ABSL_PROPAGATE_CXX_STD ON CACHE BOOL "" FORCE)
+ set(ABSL_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+ set(ABSL_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+-FetchContent_Declare(
+-    abseil-cpp
+-    GIT_REPOSITORY https://github.com/abseil/abseil-cpp.git
+-    GIT_TAG ${ABSEIL_VERSION}
+-    GIT_SHALLOW TRUE
+-)
+-FetchContent_MakeAvailable(abseil-cpp)
++find_package(absl REQUIRED CONFIG)
+ 
+ set(protobuf_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+ set(protobuf_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+@@ -72,14 +66,7 @@
+ # warnings; we suppress at the consumer level (target_compile_options
+ # below) rather than disabling the project-wide flags here.
+ 
+-FetchContent_Declare(
+-    protobuf
+-    GIT_REPOSITORY https://github.com/protocolbuffers/protobuf.git
+-    GIT_TAG ${PROTOBUF_TAG}
+-    GIT_SHALLOW TRUE
+-    PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/PatchProtobufMusttail.cmake
+-)
+-FetchContent_MakeAvailable(protobuf)
++find_package(Protobuf REQUIRED CONFIG)
+ set(CMAKE_INCLUDE_CURRENT_DIR ON)
+ set_directory_properties(PROPERTIES COMPILE_OPTIONS "${_rpi_compile_options}")
+ # Only the libprotobuf runtime ships; protoc is a build tool. The macOS helper
+@@ -88,39 +75,19 @@
+ if(NOT APPLE)
+     list(APPEND _protobuf_users rpi-imager-writer)
+ endif()
+-string(REGEX REPLACE "^v" "" _protobuf_release "${PROTOBUF_TAG}")
+ rpi_imager_sbom_add_component(protobuf
+     NAME "Protocol Buffers (libprotobuf)"
+-    VERSION "${_protobuf_release}"
++    VERSION "${Protobuf_VERSION}"
+     SUPPLIER "Google LLC"
+-    VCS_URL "https://github.com/protocolbuffers/protobuf.git"
+-    GIT_TAG "${PROTOBUF_TAG}"
+-    SOURCE_DIR "${protobuf_SOURCE_DIR}"
+     LICENSE "BSD-3-Clause"
+-    PURL "pkg:github/protocolbuffers/protobuf@${PROTOBUF_TAG}"
+-    CPE "cpe:2.3:a:google:protobuf-cpp:${PROTOBUF_CPP_VERSION}:*:*:*:*:*:*:*"
+-    ORIGIN "fetched from git at configure time"
++    ORIGIN "system library, version from CMake at configure time"
+     USED_BY ${_protobuf_users})
+ rpi_imager_sbom_add_component(abseil-cpp
+     NAME "Abseil C++"
+-    VERSION "${ABSEIL_VERSION}"
++    VERSION "${absl_VERSION}"
+     SUPPLIER "Google LLC"
+-    VCS_URL "https://github.com/abseil/abseil-cpp.git"
+-    GIT_TAG "${ABSEIL_VERSION}"
+-    SOURCE_DIR "${abseil-cpp_SOURCE_DIR}"
+     LICENSE "Apache-2.0"
+-    PURL "pkg:github/abseil/abseil-cpp@${ABSEIL_VERSION}"
+-    CPE "cpe:2.3:a:abseil:common_libraries:${ABSEIL_VERSION}:*:*:*:*:*:*:*"
+-    ORIGIN "fetched from git at configure time"
+-    USED_BY protobuf)
+-rpi_imager_sbom_add_component(utf8-range
+-    NAME "utf8_range"
+-    VERSION "${_protobuf_release}"
+-    SUPPLIER "Google LLC"
+-    VCS_URL "https://github.com/protocolbuffers/protobuf.git"
+-    GIT_TAG "${PROTOBUF_TAG}"
+-    LICENSE "MIT"
+-    ORIGIN "third_party/utf8_range in the protobuf source"
++    ORIGIN "system library, version from CMake at configure time"
+     USED_BY protobuf)
+ 
+ # Provide a clean alias for the runtime library, matching the namespace
+@@ -146,11 +113,11 @@
+ add_custom_command(
+     OUTPUT  ${PROTO_GENERATED_HDR} ${PROTO_GENERATED_SRC}
+     COMMAND ${CMAKE_COMMAND} -E make_directory ${PROTO_GENERATED_DIR}/proto
+-    COMMAND $<TARGET_FILE:protoc>
++    COMMAND $<TARGET_FILE:protobuf::protoc>
+             --cpp_out=${PROTO_GENERATED_DIR}
+             --proto_path=${CMAKE_CURRENT_SOURCE_DIR}
+             ${PROTO_FILES}
+-    DEPENDS protoc ${PROTO_FILES}
++    DEPENDS protobuf::protoc ${PROTO_FILES}
+     COMMENT "Generating C++ from imager.proto"
+     VERBATIM
+ )
+--- a/dependencies/xz.cmake
++++ b/dependencies/xz.cmake
+@@ -1,60 +1,32 @@
+-# Bundled liblzma (xz)
++# System liblzma (app-arch/xz-utils on Gentoo)
++#
++# Upstream bundles xz because release tarballs do not include the git
++# submodule sources. Use the distribution's liblzma so that configure does not
++# need to clone anything from the network.
+ 
+-set(LIBLZMA_VERSION "5.8.3")
+-rpi_imager_fetch_git_or_vendor(xz
+-    VENDOR_DIR xz
+-    VENDOR_MARKER CMakeLists.txt
+-    GIT_REPOSITORY https://github.com/tukaani-project/xz.git
+-    GIT_TAG v${LIBLZMA_VERSION}
+-)
+-set(XZ_MICROLZMA_DECODER OFF CACHE BOOL "" FORCE)
+-set(XZ_MICROLZMA_ENCODER OFF CACHE BOOL "" FORCE)
+-set(XZ_LZIP_DECODER OFF CACHE BOOL "" FORCE)
+-set(XZ_ENABLE_SANDBOX OFF CACHE BOOL "" FORCE)
+-set(XZ_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+-set(XZ_ENABLE_DOXYGEN OFF CACHE BOOL "" FORCE)
+-set(XZ_DECODERS
+-    lzma1
+-    lzma2
+-    delta
+-)
+-set(XZ_ENCODERS
+-    lzma1
+-    lzma2
+-    delta
+-)
+-set(CREATE_LZMA_SYMLINKS OFF CACHE BOOL "" FORCE)
+-set(CREATE_XZ_SYMLINKS OFF CACHE BOOL "" FORCE)
+-FetchContent_GetProperties(xz)
+-if(NOT xz_POPULATED)
+-    FetchContent_Populate(xz)
+-    add_subdirectory(${xz_SOURCE_DIR} ${xz_BINARY_DIR} EXCLUDE_FROM_ALL)
++find_package(LibLZMA REQUIRED)
++
++set(LIBLZMA_FOUND TRUE CACHE BOOL "" FORCE)
++set(LIBLZMA_HAS_AUTO_DECODER TRUE CACHE BOOL "" FORCE)
++set(LIBLZMA_HAS_EASY_ENCODER TRUE CACHE BOOL "" FORCE)
++set(LIBLZMA_HAS_LZMA_PRESET TRUE CACHE BOOL "" FORCE)
++
++find_package(PkgConfig QUIET)
++pkg_check_modules(_RPI_LZMA_PC QUIET liblzma)
++if(_RPI_LZMA_PC_VERSION)
++    set(_rpi_lzma_version "${_RPI_LZMA_PC_VERSION}")
++else()
++    set(_rpi_lzma_version "${LIBLZMA_VERSION_STRING}")
+ endif()
++
++set(_rpi_lzma_sbom_origin ORIGIN "system library, version from pkg-config at configure time")
++set(_rpi_lzma_sbom_users USED_BY rpi-imager libarchive)
++rpi_imager_sbom_system_ids(_rpi_lzma_ids "${LIBLZMA_LIBRARIES}"
++    "cpe:2.3:a:tukaani:xz:${_rpi_lzma_version}:*:*:*:*:*:*:*")
+ rpi_imager_sbom_add_component(xz
+     NAME "liblzma (XZ Utils)"
+-    VERSION "${LIBLZMA_VERSION}"
++    VERSION "${_rpi_lzma_version}"
+     SUPPLIER "Tukaani Project"
+-    VCS_URL "https://github.com/tukaani-project/xz.git"
+-    GIT_TAG "v${LIBLZMA_VERSION}"
+-    SOURCE_DIR "${xz_SOURCE_DIR}"
+     LICENSE "0BSD"
+-    PURL "pkg:github/tukaani-project/xz@v${LIBLZMA_VERSION}"
+-    CPE "cpe:2.3:a:tukaani:xz:${LIBLZMA_VERSION}:*:*:*:*:*:*:*"
+-    USED_BY rpi-imager libarchive)
+-unset(XZ_MICROLZMA_DECODER)
+-unset(XZ_MICROLZMA_ENCODER)
+-unset(XZ_LZIP_DECODER)
+-unset(XZ_ENABLE_SANDBOX)
+-unset(XZ_BUILD_SHARED_LIBS)
+-unset(XZ_ENABLE_DOXYGEN)
+-unset(CREATE_LZMA_SYMLINKS)
+-unset(CREATE_XZ_SYMLINKS)
+-set(LIBLZMA_FOUND true CACHE BOOL "" FORCE)
+-set(LIBLZMA_INCLUDE_DIR ${xz_SOURCE_DIR}/src/liblzma/api CACHE PATH "" FORCE)
+-set(LIBLZMA_INCLUDE_DIRS ${xz_SOURCE_DIR}/src/liblzma/api CACHE PATH "" FORCE)
+-set(LIBLZMA_LIBRARY liblzma CACHE FILEPATH "" FORCE)
+-set(LIBLZMA_LIBRARIES ${xz_BINARY_DIR}/liblzma.a CACHE FILEPATH "" FORCE)
+-set(LIBLZMA_HAS_AUTO_DECODER true CACHE BOOL "" FORCE)
+-set(LIBLZMA_HAS_EASY_ENCODER true CACHE BOOL "" FORCE)
+-set(LIBLZMA_HAS_LZMA_PRESET true CACHE BOOL "" FORCE)
+-
++    ${_rpi_lzma_ids}
++    ${_rpi_lzma_sbom_origin} ${_rpi_lzma_sbom_users})

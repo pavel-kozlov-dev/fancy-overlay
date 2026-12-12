@@ -10,6 +10,9 @@ HOMEPAGE="
 https://www.raspberrypi.com/software/
 https://github.com/raspberrypi/rpi-imager
 "
+# Upstream normally clones ~10 third-party projects at configure time because
+# its release tarball has empty git-submodule directories. We use the system
+# libraries instead, so no extra distfiles are needed.
 SRC_URI="https://github.com/raspberrypi/rpi-imager/archive/refs/tags/v${PV}.tar.gz -> ${P}.tar.gz"
 S="${WORKDIR}/${P}/src"
 
@@ -18,18 +21,27 @@ SLOT="0"
 
 # Release tarballs have no git metadata, so teach upstream's version generator
 # to take the version from the ebuild instead of reporting 0.0.0-unknown.
-PATCHES=( "${FILESDIR}/${P}-version-from-pv.patch" )
+PATCHES=(
+	"${FILESDIR}/${P}-version-from-pv.patch"
+	"${FILESDIR}/${P}-system-deps.patch"
+)
 
 KEYWORDS="~amd64"
 IUSE="telemetry"
 
 RDEPEND="
+	app-arch/bzip2
 	app-arch/libarchive:=
 	app-arch/xz-utils
+	app-arch/zstd:=
 	app-crypt/gpgme:=
+	dev-cpp/abseil-cpp
+	dev-libs/libusb
 	dev-libs/nettle:=
+	dev-libs/protobuf:=
 	net-dns/libidn2:=
 	net-libs/gnutls:=
+	net-misc/curl
 	sys-apps/util-linux
 	sys-libs/liburing:=
 	sys-libs/zlib
@@ -46,6 +58,7 @@ BDEPEND="
 src_configure() {
 	local mycmakeargs=(
 		-DBUILD_TESTING=OFF
+		-DFETCHCONTENT_FULLY_DISCONNECTED=ON
 		-DRPI_IMAGER_VERSION=${PV}
 		-DENABLE_TELEMETRY=$(usex telemetry)
 		-DENABLE_CHECK_VERSION=NO
