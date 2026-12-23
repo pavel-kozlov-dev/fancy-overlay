@@ -1,0 +1,38 @@
+diff --git a/libs/editor/connectioneditorbase.cpp b/libs/editor/connectioneditorbase.cpp
+index 21c64ac65..966bcc915 100644
+--- a/libs/editor/connectioneditorbase.cpp
++++ b/libs/editor/connectioneditorbase.cpp
+@@ -347,7 +347,9 @@ void ConnectionEditorBase::initialize()
+          || type == NetworkManager::ConnectionSettings::Vlan //
+          || type == NetworkManager::ConnectionSettings::WireGuard //
+          || type == NetworkManager::ConnectionSettings::Loopback //
+-         || (type == NetworkManager::ConnectionSettings::Vpn && serviceType == QLatin1String("org.freedesktop.NetworkManager.openvpn")))
++         || (type == NetworkManager::ConnectionSettings::Vpn
++             && (serviceType == QLatin1String("org.freedesktop.NetworkManager.openvpn")
++                 || serviceType == QLatin1String("org.freedesktop.NetworkManager.amneziawg"))))
+         && !m_connection->isSlave()) {
+         auto ipv6Widget = new IPv6Widget(m_connection->setting(NetworkManager::Setting::Ipv6), this);
+         addSettingWidget(ipv6Widget, i18n("IPv6"));
+diff --git a/libs/models/kcmidentitymodel.cpp b/libs/models/kcmidentitymodel.cpp
+index 60ad32e81..c24192c9b 100644
+--- a/libs/models/kcmidentitymodel.cpp
++++ b/libs/models/kcmidentitymodel.cpp
+@@ -70,7 +70,8 @@ QVariant KcmIdentityModel::data(const QModelIndex &index, int role) const
+         if (type == NetworkManager::ConnectionSettings::Vpn && vpnSetting) {
+             return (vpnSetting->serviceType().endsWith(QLatin1String("vpnc")) //
+                     || vpnSetting->serviceType().endsWith(QLatin1String("openvpn")) //
+-                    || vpnSetting->serviceType().endsWith(QLatin1String("wireguard")));
++                    || vpnSetting->serviceType().endsWith(QLatin1String("wireguard")) //
++                    || vpnSetting->serviceType().endsWith(QLatin1String("amneziawg")));
+         }
+         return false;
+     } else {
+diff --git a/vpn/CMakeLists.txt b/vpn/CMakeLists.txt
+index 0e4e723b5..c380e66e0 100644
+--- a/vpn/CMakeLists.txt
++++ b/vpn/CMakeLists.txt
+@@ -1,3 +1,4 @@
++add_subdirectory(amneziawg)
+ add_subdirectory(fortisslvpn)
+ add_subdirectory(iodine)
+ add_subdirectory(l2tp)

@@ -1,0 +1,19 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "pkozlov.vrn@gmail.com",
+                "Name": "Pavel Kozlov"
+            }
+        ],
+        "Category": "VPNService",
+        "Description": "Compatible with AmneziaWG VPN servers",
+        "EnabledByDefault": false,
+        "Icon": "",
+        "License": "GPL",
+        "Name": "AmneziaWG",
+        "Version": "0.1",
+        "Website": "https://github.com/vovochka404/network-manager-amneziawg"
+    },
+    "X-NetworkManager-Services": "org.freedesktop.NetworkManager.amneziawg"
+}
